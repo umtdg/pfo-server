@@ -1,12 +1,14 @@
 package com.umtdg.pfo.portfolio.fund;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,6 +27,8 @@ import com.umtdg.pfo.portfolio.price.PortfolioFundPriceRepository;
 
 @Service
 public class PortfolioFundService {
+    private static final double CASH_EPSILON = 1e-6;
+
     private final Logger logger = LoggerFactory.getLogger(PortfolioFundService.class);
 
     private final FundService fundService;
@@ -150,6 +154,77 @@ public class PortfolioFundService {
         return new PortfolioFundPred(
             fundPrice.getCode(), fundPrice.getTitle(), price, amount, weight
         );
+    }
+
+    public List<PortfolioFundPred> getSellPredictions(
+        Portfolio portfolio, double cash
+    ) {
+        UUID id = portfolio.getId();
+        logger.debug("[PORTFOLIO:{}] Get portfolio sell predictions", id);
+
+        List<PortfolioFundPrice> fundPrices = fundPriceRepository
+            .findAllLatestByPortfolioId(id, null);
+        int[] amounts = calculateSellAmounts(fundPrices, cash);
+
+        return IntStream
+            .range(0, fundPrices.size())
+            .mapToObj(i -> {
+                PortfolioFundPrice fundPrice = fundPrices.get(i);
+                double price = fundPrice.getPrice() * amounts[i];
+
+                return new PortfolioFundPred(
+                    fundPrice.getCode(),
+                    fundPrice.getTitle(),
+                    price,
+                    amounts[i],
+                    price / cash
+                );
+            })
+            .toList();
+    }
+
+    private int[] calculateSellAmounts(
+        List<PortfolioFundPrice> fundPrices, double cash
+    ) {
+        int[] amounts = new int[fundPrices.size()];
+
+        List<Integer> sellable = IntStream
+            .range(0, fundPrices.size())
+            .filter(i -> {
+                PortfolioFundPrice fundPrice = fundPrices.get(i);
+                return fundPrice.getOwnedAmount() > 0 && fundPrice.getPrice() > 0;
+            })
+            .boxed()
+            .toList();
+
+        // Split the remaining cash equally between funds that still have units
+        // left. Funds that run out are dropped and their shortfall is split
+        // between the rest in the next round.
+        double remaining = cash;
+        while (remaining > CASH_EPSILON && !sellable.isEmpty()) {
+            double allocated = remaining / sellable.size();
+            List<Integer> next = new ArrayList<>();
+
+            for (int i : sellable) {
+                PortfolioFundPrice fundPrice = fundPrices.get(i);
+                double unitPrice = fundPrice.getPrice();
+                int available = fundPrice.getOwnedAmount() - amounts[i];
+
+                int amount = Math
+                    .min(available, (int) Math.ceil(allocated / unitPrice));
+
+                amounts[i] += amount;
+                remaining -= amount * unitPrice;
+
+                if (amount < available) {
+                    next.add(i);
+                }
+            }
+
+            sellable = next;
+        }
+
+        return amounts;
     }
 
     private void updateFund(PortfolioFund fund, PortfolioFundUpdate update) {
