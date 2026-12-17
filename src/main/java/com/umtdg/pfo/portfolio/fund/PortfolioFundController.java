@@ -23,6 +23,7 @@ import com.umtdg.pfo.portfolio.price.PortfolioFundPrice;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 @RestController
 @RequestMapping("/p/{id}/f")
@@ -73,5 +74,16 @@ public class PortfolioFundController {
         Portfolio portfolio = portfolioService.getPortfolio(id);
 
         return service.getPredictions(portfolio, budget);
+    }
+
+    @GetMapping("predictions/sell")
+    public List<PortfolioFundPred> getSellPredictions(
+        @PathVariable UUID id,
+        @RequestParam(required = true) @Positive double cash
+    )
+        throws NotFoundException {
+        Portfolio portfolio = portfolioService.getPortfolio(id);
+
+        return service.getSellPredictions(portfolio, cash);
     }
 }

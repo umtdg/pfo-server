@@ -21,7 +21,8 @@ public interface PortfolioFundPriceRepository
         value = "SELECT pfp.* FROM portfolio_fund_price_view pfp"
             + " INNER JOIN ("
             + "SELECT code, MAX(date) AS max_date FROM portfolio_fund_price_view GROUP BY code"
-            + ") pfpm ON pfp.code = pfpm.code AND pfp.date = pfpm.max_date", nativeQuery = true
+            + ") pfpm ON pfp.code = pfpm.code AND pfp.date = pfpm.max_date"
+            + " WHERE pfp.portfolio_id = :portfolioId", nativeQuery = true
     )
     List<PortfolioFundPrice> findAllLatestByPortfolioId(UUID portfolioId, Sort sort);
 }
