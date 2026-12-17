@@ -48,31 +48,31 @@ public class PortfolioFundService {
     }
 
     public void updateFunds(Portfolio portfolio, Set<PortfolioFundUpdate> updateInfos) {
-        if (updateInfos == null || updateInfos.isEmpty()) {
-            return;
-        }
-
         UUID portfolioId = portfolio.getId();
 
         Map<String, PortfolioFund> funds = repository
-            .findAll()
+            .findAllByPortfolioId(portfolioId, Sort.unsorted())
             .stream()
             .collect(Collectors.toMap(PortfolioFund::getCode, Function.identity()));
 
-        float totalWeights = 0.0f;
-        for (PortfolioFundUpdate update : updateInfos) {
-            String fundCode = update.getFundCode();
-            PortfolioFund fund = funds
-                .computeIfAbsent(
-                    fundCode,
-                    code -> new PortfolioFund(code, portfolioId)
-                );
+        if (updateInfos != null) {
+            for (PortfolioFundUpdate update : updateInfos) {
+                PortfolioFund fund = funds
+                    .computeIfAbsent(
+                        update.getFundCode(),
+                        code -> new PortfolioFund(code, portfolioId)
+                    );
 
-            updateFund(fund, update);
-            totalWeights += fund.getWeight();
+                updateFund(fund, update);
+            }
         }
 
-        // Normalize weights
+        // Normalize weights, also re-normalizes after funds are removed
+        double totalWeights = funds
+            .values()
+            .stream()
+            .mapToDouble(PortfolioFund::getWeight)
+            .sum();
         for (PortfolioFund fund : funds.values()) {
             fund.setNormWeight(fund.getWeight() / totalWeights);
         }

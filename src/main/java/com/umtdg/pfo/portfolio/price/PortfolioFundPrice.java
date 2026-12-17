@@ -30,7 +30,7 @@ import jakarta.persistence.Table;
             pf.owned_amount,
             pf.money_spent
         FROM portfolio_fund pf
-        INNER JOIN fund_info_view fi ON pf.fund_code = fi.code
+        INNER JOIN fund_info_view fi ON pf.code = fi.code
         """
 )
 public class PortfolioFundPrice {
