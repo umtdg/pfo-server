@@ -3,11 +3,13 @@ package com.umtdg.pfo.fund;
 import java.util.List;
 import java.util.Set;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.umtdg.pfo.DateRange;
@@ -25,9 +27,11 @@ import jakarta.validation.constraints.Size;
 @RequestMapping("/f")
 public class FundController {
     private final FundService service;
+    private final FundUpdater updater;
 
-    public FundController(FundService service) {
+    public FundController(FundService service, FundUpdater updater) {
         this.service = service;
+        this.updater = updater;
     }
 
     @GetMapping
@@ -53,8 +57,9 @@ public class FundController {
     }
 
     @PostMapping("update")
-    @Transactional
-    void update(@ModelAttribute @Valid DateRange range) throws UpdateFundsException {
-        service.updateFunds(range);
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    DateRange update(@ModelAttribute @Valid DateRange range)
+        throws UpdateFundsException {
+        return updater.start(range);
     }
 }

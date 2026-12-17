@@ -8,7 +8,9 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.umtdg.pfo.DateRange;
 import com.umtdg.pfo.DateUtils;
@@ -110,7 +112,7 @@ public class FundService {
         }
     }
 
-    public void updateFunds(DateRange range) throws UpdateFundsException {
+    public DateRange resolveUpdateRange(DateRange range) throws UpdateFundsException {
         LocalDate start = range.getStart();
         if (start == null) {
             start = priceRepository.findTopDate();
@@ -127,12 +129,16 @@ public class FundService {
         }
 
         if (start.isAfter(end)) {
-            throw new UpdateFundsException("Start date cannot be after end date");
+            throw new UpdateFundsException(
+                "Start date cannot be after end date", HttpStatus.BAD_REQUEST
+            );
         }
 
-        range.setStart(start);
-        range.setEnd(end);
+        return new DateRange(start, end);
+    }
 
+    @Transactional
+    public void updateFunds(DateRange range) {
         updateFundInfos(range);
         updateFundStats();
     }
